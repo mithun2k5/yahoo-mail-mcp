@@ -1,0 +1,4 @@
+# Works with either SDK generation:
+#   1.x exposes FastMCP, 2.x renamed it to MCPServer.
+# server.py imports whichever is present, so no pin is needed.
+mcp
