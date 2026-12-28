@@ -113,7 +113,8 @@ echo "==> Testing the Yahoo connection"
 import sys; sys.path.insert(0, ".")
 import server
 out = server.mail_status()
-print("\n".join("    " + l for l in out.splitlines()))
+# folder names can be private (banks, employers), so show only the result line
+print("\n".join("    " + l for l in out.splitlines() if l.startswith("IMAP:")))
 if "FAILED" in out:
     print("\n    Auth failing? Confirm you pasted an APP password, not your")
     print("    login password, and that it has not been revoked.")

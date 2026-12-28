@@ -49,7 +49,7 @@ Write-Host "    using $py"
 Write-Host "==> Installing the MCP package (about a minute)"
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot "venv")) {
     try { Remove-Item -LiteralPath (Join-Path $PSScriptRoot "venv") -Recurse -Force }
-    catch { Stop-Setup "Claude Desktop is still using this folder. Quit it (right-click its icon near the clock, then Quit) and run setup.ps1 again." }
+    catch { Stop-Setup "Claude Desktop is still using this folder. Exit it (near the clock, click ^, right-click the Claude icon, Exit) and run setup.ps1 again." }
 }
 & $py -m venv venv
 if ($LASTEXITCODE -ne 0) { Stop-Setup "could not create the Python environment" }
@@ -103,7 +103,7 @@ function Test-ClaudeOpen {
     [bool](Get-Process -Name "claude" -ErrorAction SilentlyContinue | Where-Object { $_.Path -match "\\WindowsApps\\Claude_|\\AnthropicClaude\\" })
 }
 while (Test-ClaudeOpen) {
-    Read-Host "    Claude Desktop is open. Right-click its icon near the clock, choose Quit, then press Enter here" | Out-Null
+    Read-Host "    Claude Desktop is open. Near the clock, click ^, right-click the Claude icon, choose Exit, then press Enter here" | Out-Null
 }
 & $venvPy windows_setup.py register
 if ($LASTEXITCODE -ne 0) { Stop-Setup "Claude Desktop was not changed" }

@@ -109,8 +109,8 @@ Requires **Claude Desktop** and **Python 3.10+**. No administrator rights needed
 
 Keep the folder where it is: Claude Desktop runs the server from there.
 
-If the tools don't show up, quit Claude Desktop fully (right-click its icon near
-the clock → **Quit**), then run `setup.ps1` again. The current Windows version of
+If the tools don't show up, close Claude Desktop fully (near the clock, click
+**^**, right-click the Claude icon → **Exit**), then run `setup.ps1` again. The current Windows version of
 Claude Desktop can read a different settings file from the one its **Edit
 Config** button opens; the installer writes to both.
 

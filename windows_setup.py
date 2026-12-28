@@ -123,7 +123,8 @@ def save(addr: str) -> int:
 def test() -> int:
     import server
     out = server.mail_status()
-    print("\n".join("    " + ln for ln in out.splitlines()))
+    # Folder names can be private (banks, employers), so show only the result line.
+    print("\n".join("    " + ln for ln in out.splitlines() if ln.startswith("IMAP:")))
     if "FAILED" in out:
         print("\n    Login failed? Check that you pasted an APP password, not your normal one.")
         return 1
