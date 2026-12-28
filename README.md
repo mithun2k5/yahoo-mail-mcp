@@ -59,11 +59,13 @@ if instructed to.
 
 ## Install
 
-Requires **macOS**, **Claude Desktop**, and **Python 3.10+** (macOS ships 3.9,
+### macOS
+
+Requires **Claude Desktop**, and **Python 3.10+** (macOS ships 3.9,
 which the MCP SDK rejects — `brew install python@3.12`, or use conda/pyenv).
 
 ```bash
-git clone https://github.com/<your-username>/yahoo-mail-mcp.git
+git clone https://github.com/mithun2k5/yahoo-mail-mcp.git
 cd yahoo-mail-mcp
 bash setup.sh
 ```
@@ -79,7 +81,38 @@ registered there.
 Then **`Cmd + Q`** Claude Desktop and reopen it. Closing the window is not
 enough; MCP servers are launched at process start.
 
-Full walkthrough with checkpoints and troubleshooting: **[INSTALL.md](INSTALL.md)**
+### Windows 10 and 11
+
+Requires **Claude Desktop** and **Python 3.10+**. No administrator rights needed.
+
+1. Install Python, if you don't have it. Then open a **new** PowerShell window:
+
+   ```powershell
+   winget install -e --id Python.Python.3.13
+   ```
+
+2. Download this repo: **Code** → **Download ZIP**, then right-click the file →
+   **Extract All**. Or use `git clone`.
+
+3. In PowerShell, go to the extracted folder and run the installer:
+
+   ```powershell
+   cd "$HOME\Downloads\yahoo-mail-mcp-main\yahoo-mail-mcp-main"
+   powershell -ExecutionPolicy Bypass -File .\setup.ps1
+   ```
+
+4. Enter your Yahoo address and paste the **app password** (see the macOS
+   section for where to create it). It is stored in **Windows Credential
+   Manager**, not in a file.
+
+5. Open Claude Desktop and ask: `Check my Yahoo mail status`
+
+Keep the folder where it is: Claude Desktop runs the server from there.
+
+If the tools don't show up, quit Claude Desktop fully (right-click its icon near
+the clock → **Quit**), then run `setup.ps1` again. The current Windows version of
+Claude Desktop can read a different settings file from the one its **Edit
+Config** button opens; the installer writes to both.
 
 ---
 
@@ -127,7 +160,7 @@ Full walkthrough with checkpoints and troubleshooting: **[INSTALL.md](INSTALL.md
 | UIDVALIDITY tracking | Server-side renumbering rebuilds the index instead of acting on stale UIDs |
 | Deletion reconcile | Sync drops rows for server-side deletions; a failed `SEARCH` aborts rather than false-wiping |
 | Audit log | Every mutation recorded with requested/succeeded/failed counts |
-| Keychain credentials | App password never in config files, environment, or logs |
+| Protected password | Stored in the macOS Keychain or Windows Credential Manager, never in config files or logs |
 
 ---
 
@@ -147,8 +180,9 @@ Full walkthrough with checkpoints and troubleshooting: **[INSTALL.md](INSTALL.md
   ground truth when numbers don't reconcile.
 - **`body=` search is server-side** and much slower than every other filter,
   since it cannot use the local index.
-- **Keychain storage is macOS-only.** The rest is portable — other platforms can
-  supply the app password via the `YAHOO_APP_PASSWORD` environment variable.
+- **Password storage covers macOS (Keychain) and Windows (Credential Manager).**
+  On Linux, supply the app password via the `YAHOO_APP_PASSWORD` environment
+  variable.
 - **Yahoo-specific folder names** are handled (`Bulk` for spam, `Draft`
   singular), but other IMAP providers are untested.
 
@@ -160,18 +194,27 @@ Full walkthrough with checkpoints and troubleshooting: **[INSTALL.md](INSTALL.md
 |---|---|
 | `server.py` | The MCP server. Single file, standard library plus `mcp`. |
 | `setup.sh` | Installer: Python detection, Keychain, venv, config merge. |
-| `INSTALL.md` | Step-by-step guide with checkpoints and troubleshooting. |
+| `setup.ps1`, `windows_setup.py` | The same installer for Windows, with Credential Manager. |
+| `tests/` | Tests that run on GitHub for macOS, Windows and Linux. |
 | `requirements.txt` | Just `mcp`. |
 | `config.json` | *Generated.* Your address only — no secret. Git-ignored. |
 | `index.db` | *Generated.* Local header index. Git-ignored. |
 | `venv/` | *Generated.* Git-ignored. |
 
-`config.json`, `index.db`, and `venv/` are created by `setup.sh` and excluded by
+`config.json`, `index.db`, and `venv/` are created by the installer and excluded by
 `.gitignore` — they hold personal data and must never be committed.
 
 ---
 
 ## Uninstall
+
+On Windows, quit Claude Desktop, then run this in the repo folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Uninstall
+```
+
+On macOS:
 
 ```bash
 # remove the stored app password
@@ -201,11 +244,11 @@ revoke app passwords**; only deleting them does.
 |---|---|
 | IMAP | `imap.mail.yahoo.com:993` SSL |
 | SMTP | `smtp.mail.yahoo.com:465` SSL |
-| Keychain service | `yahoo-mail-mcp` |
+| Keychain / Credential Manager name | `yahoo-mail-mcp` |
 | Data directory | The repo directory, or `$YAHOO_MCP_DIR` if set |
 
 `YAHOO_EMAIL` and `YAHOO_APP_PASSWORD` override `config.json` and the Keychain
-respectively, which is how you would run this on a non-macOS host.
+respectively, which is how you would run this on Linux.
 
 ## License
 

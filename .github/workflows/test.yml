@@ -67,14 +67,7 @@ jobs:
         working-directory: my folder
         run: |
           $f = "$env:APPDATA\Claude\claude_desktop_config.json"
-          "with Set-Content:"
-          Set-Content -NoNewline $f '{ broken'
-          Get-Item $f | Format-List FullName, Length, LinkType, Target
-          Get-Content -Raw $f
-          "with WriteAllText:"
-          [IO.File]::WriteAllText($f, '{ broken')
-          Get-Content -Raw $f
-          venv\Scripts\python.exe -c "import os;p=os.path.join(os.environ['APPDATA'],'Claude','claude_desktop_config.json');print('python sees',p,os.path.realpath(p),repr(open(p).read()))"
+          [IO.File]::WriteAllText($f, '{ broken')      # Set-Content left the file unchanged here
           venv\Scripts\python.exe windows_setup.py register
           if ($LASTEXITCODE -ne 1) { throw "should have stopped" }
           if ((Get-Content -Raw $f) -ne '{ broken') { throw "file was changed" }
