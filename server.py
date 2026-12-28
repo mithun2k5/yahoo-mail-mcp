@@ -71,7 +71,7 @@ mcp = _MCPServer("yahoo-mail")
 def _load_config() -> dict:
     if os.path.exists(CONFIG_PATH):
         try:
-            with open(CONFIG_PATH) as fh:
+            with open(CONFIG_PATH, encoding="utf-8-sig") as fh:
                 return json.load(fh)
         except Exception:
             return {}
@@ -88,12 +88,86 @@ def get_email() -> str:
     return addr
 
 
+# Windows Credential Manager, through the Windows API. No extra package needed.
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+
+    class _CREDENTIAL(ctypes.Structure):
+        _fields_ = [
+            ("Flags", wintypes.DWORD), ("Type", wintypes.DWORD),
+            ("TargetName", wintypes.LPWSTR), ("Comment", wintypes.LPWSTR),
+            ("LastWritten", wintypes.FILETIME),
+            ("CredentialBlobSize", wintypes.DWORD),
+            ("CredentialBlob", ctypes.POINTER(ctypes.c_char)),
+            ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD),
+            ("Attributes", ctypes.c_void_p), ("TargetAlias", wintypes.LPWSTR),
+            ("UserName", wintypes.LPWSTR),
+        ]
+
+    _advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    _PCRED = ctypes.POINTER(_CREDENTIAL)
+    _advapi.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD,
+                                  wintypes.DWORD, ctypes.POINTER(_PCRED)]
+    _advapi.CredReadW.restype = wintypes.BOOL
+    _advapi.CredWriteW.argtypes = [_PCRED, wintypes.DWORD]
+    _advapi.CredWriteW.restype = wintypes.BOOL
+    _advapi.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
+    _advapi.CredDeleteW.restype = wintypes.BOOL
+    _advapi.CredFree.argtypes = [ctypes.c_void_p]
+    _advapi.CredFree.restype = None
+    _CRED_GENERIC, _PERSIST_LOCAL_MACHINE, _NOT_FOUND = 1, 2, 1168
+
+    def _cred_target(addr: str) -> str:
+        return f"{KEYCHAIN_SERVICE}:{addr}"
+
+    def windows_store_password(addr: str, password: str) -> None:
+        raw = password.replace(" ", "").encode("utf-16-le")
+        buf = ctypes.create_string_buffer(raw, len(raw))
+        cred = _CREDENTIAL()
+        cred.Type = _CRED_GENERIC
+        cred.TargetName = _cred_target(addr)
+        cred.UserName = addr
+        cred.CredentialBlobSize = len(raw)
+        cred.CredentialBlob = ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))
+        cred.Persist = _PERSIST_LOCAL_MACHINE
+        if not _advapi.CredWriteW(ctypes.byref(cred), 0):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def windows_read_password(addr: str) -> Optional[str]:
+        ptr = _PCRED()
+        if not _advapi.CredReadW(_cred_target(addr), _CRED_GENERIC, 0, ctypes.byref(ptr)):
+            err = ctypes.get_last_error()
+            if err == _NOT_FOUND:
+                return None
+            raise ctypes.WinError(err)
+        try:
+            c = ptr.contents
+            return ctypes.string_at(c.CredentialBlob, c.CredentialBlobSize).decode("utf-16-le")
+        finally:
+            _advapi.CredFree(ptr)
+
+    def windows_delete_password(addr: str) -> bool:
+        return bool(_advapi.CredDeleteW(_cred_target(addr), _CRED_GENERIC, 0))
+
+
 def get_password() -> str:
-    """App password from macOS Keychain, falling back to env var."""
+    """App password from the system's own password store.
+
+    macOS Keychain or Windows Credential Manager. The YAHOO_APP_PASSWORD
+    environment variable wins if it is set.
+    """
     pw = os.environ.get("YAHOO_APP_PASSWORD")
     if pw:
         return pw.replace(" ", "")
     addr = get_email()
+    if sys.platform == "win32":
+        pw = windows_read_password(addr)
+        if pw:
+            return pw
+        raise RuntimeError(
+            "No app password found in Windows Credential Manager. "
+            "Run setup.ps1 again to store one.")
     try:
         out = subprocess.run(
             ["security", "find-generic-password",
@@ -301,6 +375,18 @@ def resolve_special(kind: str, folders: Optional[list[dict]] = None) -> str:
     return fallbacks[0]
 
 
+def _iso_utc(epoch: int) -> Optional[str]:
+    """ISO date for an epoch. Works for broken dates too: Windows cannot
+    convert a time before 1970 with fromtimestamp()."""
+    if not epoch:
+        return None
+    try:
+        return (datetime(1970, 1, 1, tzinfo=timezone.utc)
+                + timedelta(seconds=epoch)).isoformat()
+    except OverflowError:
+        return None
+
+
 def parse_fetch(items) -> list[dict]:
     """Turn a raw imaplib FETCH response into header dicts."""
     rows = []
@@ -350,8 +436,7 @@ def parse_fetch(items) -> list[dict]:
             "recipients": dec(msg.get("To"))[:500],
             "cc": dec(msg.get("Cc"))[:500],
             "date_epoch": epoch,
-            "date_utc": datetime.fromtimestamp(epoch, timezone.utc).isoformat()
-                        if epoch else None,
+            "date_utc": _iso_utc(epoch),
         })
     return rows
 

@@ -1,0 +1,9 @@
+# Personal data and generated files. Never commit these.
+config.json
+index.db
+index.db-*
+yahoo_mail.db*
+venv/
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,77 @@
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tools:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, macos-latest, ubuntu-latest]
+        python: ["3.10", "3.13"]
+        exclude:
+          - {os: windows-11-arm, python: "3.10"}      # no Arm build of 3.10
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: "my folder"}                      # a path with a space
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Pretend Claude Desktop is installed, with settings of its own
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc", "$env:APPDATA\Claude" | Out-Null
+          $json = '{"theme":"dark","mcpServers":{"other":{"command":"C:\\café.exe"}}}'
+          [IO.File]::WriteAllText("$env:APPDATA\Claude\claude_desktop_config.json", $json, [Text.UTF8Encoding]::new($true))
+      - name: Install with Windows PowerShell 5.1
+        shell: cmd
+        working-directory: my folder
+        env: {YAHOO_APP_PASSWORD: "abcd efgh ijkl mnop"}   # made up
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -Email tester@yahoo.com -SkipLoginTest
+      - name: Check the result
+        shell: cmd
+        working-directory: my folder
+        run: venv\Scripts\python.exe tests\check_install.py
+      - name: Install again, then uninstall
+        shell: pwsh
+        working-directory: my folder
+        env: {YAHOO_APP_PASSWORD: "abcd efgh ijkl mnop"}
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -Email tester@yahoo.com -SkipLoginTest
+          if ($LASTEXITCODE) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -Uninstall
+          if ($LASTEXITCODE) { exit 1 }
+          venv\Scripts\python.exe windows_setup.py has tester@yahoo.com
+          if ($LASTEXITCODE -ne 1) { throw "password still stored" }
+          $c = Get-Content -Raw "$env:APPDATA\Claude\claude_desktop_config.json" | ConvertFrom-Json
+          if ($c.mcpServers.'yahoo-mail') { throw "server entry still there" }
+          if (-not $c.mcpServers.other) { throw "other server lost" }
+      - name: A damaged settings file is left alone
+        shell: pwsh
+        working-directory: my folder
+        run: |
+          $f = "$env:APPDATA\Claude\claude_desktop_config.json"
+          Set-Content -NoNewline $f '{ broken'
+          venv\Scripts\python.exe windows_setup.py register
+          if ($LASTEXITCODE -ne 1) { throw "should have stopped" }
+          if ((Get-Content -Raw $f) -ne '{ broken') { throw "file was changed" }
+          exit 0
+      - name: Windows can open a secure connection to Yahoo (no login)
+        shell: cmd
+        working-directory: my folder
+        run: venv\Scripts\python.exe -c "import imaplib,ssl; c=imaplib.IMAP4_SSL('imap.mail.yahoo.com',993,ssl_context=ssl.create_default_context(),timeout=30); print(c.welcome[:30]); c.logout()"
