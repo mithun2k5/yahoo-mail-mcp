@@ -575,9 +575,10 @@ def mail_sync(mailbox: str = "INBOX", full: bool = False, deep: bool = False,
     Args:
         mailbox: Folder to index. Default INBOX.
         full: Discard the local copy of this folder and re-index it.
-        deep: Enumerate by date windows instead of one SEARCH ALL. Slower,
-            but reaches mail beyond Yahoo's 10,000-result search ceiling.
-            Use when the server total sits suspiciously at exactly 10000.
+        deep: Enumerate by date windows instead of one SEARCH ALL. Slower.
+            Use when the index holds fewer messages than the server reports.
+            It cannot get past Yahoo's limit of the newest 10,000 messages
+            per folder.
         reconcile: Also drop local rows for messages deleted on the server,
             so the index reflects removals as well as additions.
         max_messages: Cap on messages pulled in one run (newest first).
@@ -693,10 +694,10 @@ def _sync_note(removed: int, reconciled_ok: bool, total: int, deep: bool) -> str
     if not reconciled_ok:
         bits.append("Deletion reconcile was skipped - a server SEARCH failed, "
                     "so no rows were removed (index may list stale messages).")
-    if total >= 10000 and not deep:
-        bits.append(f"Server reports exactly {total} - that is Yahoo's search "
-                    "ceiling, not necessarily the real count. Re-run with "
-                    "deep=True to enumerate by date window and reach older mail.")
+    if total >= 10000:
+        bits.append("Yahoo gives apps only the newest 10,000 messages per folder. "
+                    "This folder is at that limit, so older mail may exist that "
+                    "cannot be reached here. Use Yahoo's website for it.")
     return ("\n" + "\n".join(bits)) if bits else ""
 
 

@@ -166,15 +166,10 @@ Config** button opens; the installer writes to both.
 
 ## Known limitations
 
-- **Yahoo caps `SEARCH ALL` at 10,000 results**, silently. If your inbox is
-  larger, plain sync sees only the newest 10,000 and warns you when the total
-  lands on exactly that number. `deep=True` walks backwards in date windows
-  instead, and each window returns an untruncated set:
-
-  ```
-  "Sync my Yahoo inbox with deep=True"
-  ```
-
+- **Yahoo gives apps only the newest 10,000 messages in each folder.** This is a
+  limit of Yahoo's normal IMAP server, not of this project. If a folder holds
+  exactly 10,000, older mail may exist that no tool here can see, including
+  `deep=True`. Use Yahoo's website for older mail.
 - **Trash counts may disagree** with what you moved there. Yahoo appears to apply
   its own limits, and possibly deduplication, to that folder. Treat webmail as
   ground truth when numbers don't reconcile.
