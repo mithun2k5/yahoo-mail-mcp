@@ -61,6 +61,7 @@ jobs:
           $c = Get-Content -Raw "$env:APPDATA\Claude\claude_desktop_config.json" | ConvertFrom-Json
           if ($c.mcpServers.'yahoo-mail') { throw "server entry still there" }
           if (-not $c.mcpServers.other) { throw "other server lost" }
+          exit 0                                       # "has" returned 1 above, as it should
       - name: A damaged settings file is left alone
         shell: pwsh
         working-directory: my folder
