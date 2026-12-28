@@ -104,8 +104,13 @@ def uninstall() -> int:
 
 def save(addr: str) -> int:
     import server
-    pw = os.environ.get("YAHOO_APP_PASSWORD") or getpass.getpass("    Paste the app password (hidden), then press Enter: ")
-    pw = "".join(pw.split())
+    pw = "".join(os.environ.get("YAHOO_APP_PASSWORD", "").split())
+    for _ in range(5):
+        if pw:
+            break
+        pw = "".join(getpass.getpass("    Type or paste the app password (nothing shows), then press Enter: ").split())
+        if not pw:
+            print("    Nothing was entered. Try again.")
     if not pw:
         print("    No password given.")
         return 1

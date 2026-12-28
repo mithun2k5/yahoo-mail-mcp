@@ -72,7 +72,13 @@ if (-not $Email -and $known) {
     }
 }
 if ($save) {
-    if (-not $Email) { $Email = (Read-Host "    Your Yahoo address").Trim() }
+    for ($i = 0; -not $Email -and $i -lt 5; $i++) {
+        $Email = (Read-Host "    Type your Yahoo address, then press Enter").Trim()
+        if ($Email -notmatch "^[^@\s]+@[^@\s]+$") {
+            Write-Host "    That is not an email address. Example: name@yahoo.com" -ForegroundColor Yellow
+            $Email = ""
+        }
+    }
     if ($Email -notmatch "^[^@\s]+@[^@\s]+$") { Stop-Setup "that is not an email address" }
     Write-Host ""
     Write-Host "    You need a Yahoo APP PASSWORD, not your normal password:"
