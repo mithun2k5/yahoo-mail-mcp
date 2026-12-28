@@ -139,6 +139,12 @@ class MailTools(unittest.TestCase):
         self.assertIn("no new messages", self.sync())
         self.assertIn("1955-01-01", self.find(sender="old@")[0])
 
+    def test_deep_sync_adds_older_mail_after_a_normal_sync(self):
+        self.sync(); oldest = min(BOX.boxes["INBOX"])
+        conn = server.db(); conn.execute("DELETE FROM messages WHERE uid=?", (oldest,)); conn.commit(); conn.close()
+        with mock.patch.object(server, "search_windowed", return_value=sorted(BOX.boxes["INBOX"])):
+            self.assertIn("indexed 1 new", server.mail_sync(deep=True))
+
     def test_search_and_read_unicode(self):
         self.sync(); out, _ = self.find(sender="shop")
         self.assertIn("2 message(s) matched", out); self.assertIn("\u20ac50", out)

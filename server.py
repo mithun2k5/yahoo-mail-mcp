@@ -620,7 +620,8 @@ def mail_sync(mailbox: str = "INBOX", full: bool = False, deep: bool = False,
                 return f"SEARCH failed on {mailbox}"
             uids = [int(x) for x in (data[0] or b"").split()]
 
-        if last_uid:
+        # A deep run is looking for older mail, so it must keep lower UIDs too.
+        if last_uid and not deep:
             uids = [u for u in uids if u > last_uid]
         known = {r[0] for r in conn.execute(
             "SELECT uid FROM messages WHERE mailbox=?", (mailbox,))}
