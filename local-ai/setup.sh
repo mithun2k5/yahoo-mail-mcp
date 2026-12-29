@@ -11,7 +11,7 @@ echo "== 1. This Mac"
 echo "macOS $(sw_vers -productVersion), $(sysctl -n machdep.cpu.brand_string), $(( $(sysctl -n hw.memsize) / 1073741824 )) GB memory"
 [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 14 ] || fail "Ollama needs macOS 14 or newer"
 [ -x "$PY" ] && [ -f ../config.json ] || fail "run the main installer first:  bash ../setup.sh"
-"$PY" -m pip install --quiet httpx || fail "could not install httpx"
+"$PY" -m pip install --quiet -r requirements.txt || fail "could not install the Python packages"
 echo "== 2. Ollama"
 if [ ! -x "$O" ]; then
   T=$(mktemp -d); curl -fL --progress-bar -o "$T/Ollama.dmg" https://ollama.com/download/Ollama.dmg || fail "download failed"
