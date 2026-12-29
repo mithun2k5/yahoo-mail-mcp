@@ -4,6 +4,8 @@ Control Yahoo Mail from Claude in plain English — read, search, organize, dele
 and send — with a two-phase confirm step so nothing destructive happens without
 you seeing exactly what it would touch.
 
+**No cloud AI?** You can also use it with an AI model on your own Mac: see [local-ai](local-ai/README.md).
+
 Claude's connector directory covers Gmail and Outlook, but not Yahoo. Yahoo does
 still support IMAP and SMTP with an app password, which is all an MCP server
 needs.

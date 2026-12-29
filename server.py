@@ -564,6 +564,25 @@ def reconcile_deletions(conn, im, mailbox: str) -> tuple[int, bool]:
     return len(gone), True
 
 
+def refresh_flags(conn, im, mailbox: str) -> None:
+    """Update read/unread and star on messages we already know. They can change
+    on a phone or on the website after the first sync."""
+    for key, flag in (("SEEN", "\\Seen"), ("FLAGGED", "\\Flagged")):
+        typ, data = im.uid("SEARCH", None, key)
+        if typ != "OK":
+            continue
+        on = {int(x) for x in (data[0] or b"").split()}
+        todo = []
+        for uid, flags in conn.execute(
+                "SELECT uid, flags FROM messages WHERE mailbox=?", (mailbox,)):
+            have = (flags or "").split()
+            if (uid in on) != (flag in have):
+                new = have + [flag] if uid in on else [f for f in have if f != flag]
+                todo.append((" ".join(new), mailbox, uid))
+        conn.executemany("UPDATE messages SET flags=? WHERE mailbox=? AND uid=?", todo)
+    conn.commit()
+
+
 @mcp.tool()
 def mail_sync(mailbox: str = "INBOX", full: bool = False, deep: bool = False,
               reconcile: bool = True, max_messages: int = 20000) -> str:
@@ -632,6 +651,8 @@ def mail_sync(mailbox: str = "INBOX", full: bool = False, deep: bool = False,
 
         if reconcile and not full:
             removed, reconciled_ok = reconcile_deletions(conn, im, mailbox)
+        if not full:
+            refresh_flags(conn, im, mailbox)
 
         if not uids:
             conn.execute(

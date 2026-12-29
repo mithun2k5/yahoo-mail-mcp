@@ -62,7 +62,10 @@ class FakeIMAP:
         return "OK", [f'{name} (UIDVALIDITY 7 MESSAGES {len(BOX.boxes[name.strip(chr(34))])})'.encode()]
 
     def append(self, name, flags, date, raw):
-        BOX.add(name.strip('"'), raw); return "OK", [b""]
+        BOX.add(name.strip('"'), raw, (flags or "").strip("()").split()); return "OK", [b""]
+
+    def create(self, name):
+        BOX.boxes[name.strip('"')] = {}; return "OK", [b""]
 
     def expunge(self):
         b = BOX.boxes[self.box]
@@ -83,6 +86,10 @@ class FakeIMAP:
                 want = {int(x) for x in a[1].split(",")}; hits = [u for u in hits if u in want]
             elif text.startswith("UID "):
                 lo = int(re.match(r"UID (\d+):\*", text)[1]); hits = [u for u in hits if u >= lo]
+            elif a[0] in ("SEEN", "FLAGGED"):
+                hits = [u for u in hits if "\\" + a[0].capitalize() in b[u][1]]
+            elif a[0] == "HEADER":
+                hits = [u for u in hits if a[2].strip('"').encode() in b[u][0]]
             elif a[0] == "BODY":
                 hits = [u for u in hits if a[1].strip('"').encode() in b[u][0]]
             return "OK", [" ".join(map(str, hits)).encode()]
